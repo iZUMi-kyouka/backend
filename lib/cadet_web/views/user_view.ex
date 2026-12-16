@@ -108,7 +108,6 @@ defmodule CadetWeb.UserView do
           enableContestLeaderboard: :enable_contest_leaderboard,
           topLeaderboardDisplay: :top_leaderboard_display,
           topContestLeaderboardDisplay: :top_contest_leaderboard_display,
-          enableSourcecast: :enable_sourcecast,
           enableStories: :enable_stories,
           enableExamMode: :enable_exam_mode,
           isOfficialCourse: :is_official_course,
@@ -137,7 +136,8 @@ defmodule CadetWeb.UserView do
             hasTokenCounter: :has_token_counter,
             earlySubmissionXp: :early_submission_xp,
             hoursBeforeEarlyXpDecay: :hours_before_early_xp_decay,
-            isGradingAutoPublished: :is_grading_auto_published
+            isGradingAutoPublished: :is_grading_auto_published,
+            isAutosaveEnabled: :is_autosave_enabled
           })
         end)
     end

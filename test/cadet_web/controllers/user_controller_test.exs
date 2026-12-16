@@ -20,6 +20,30 @@ defmodule CadetWeb.UserControllerTest do
   end
 
   describe "GET v2/user" do
+    for role <- [:student, :staff, :admin] do
+      @tag authenticate: role
+      test "exam course selection respects the #{role} role", %{conn: conn} do
+        user = conn.assigns.current_user
+        exam_course = insert(:course, enable_exam_mode: true, is_official_course: true)
+        role = conn.assigns.test_cr.role
+        insert(:course_registration, user: user, course: exam_course, role: role)
+
+        response = conn |> get("/v2/user") |> json_response(200)
+        latest = conn |> get("/v2/user/latest_viewed_course") |> json_response(200)
+
+        if role == :student do
+          assert response["courseRegistration"]["courseId"] == exam_course.id
+          assert latest["courseRegistration"]["courseId"] == exam_course.id
+          assert [%{"courseId" => id}] = response["user"]["courses"]
+          assert id == exam_course.id
+        else
+          assert response["courseRegistration"]["courseId"] == user.latest_viewed_course_id
+          assert latest["courseRegistration"]["courseId"] == user.latest_viewed_course_id
+          assert length(response["user"]["courses"]) == 2
+        end
+      end
+    end
+
     @tag authenticate: :student, group: true
     test "success, student non-story fields", %{conn: conn} do
       user = conn.assigns.current_user
@@ -107,7 +131,6 @@ defmodule CadetWeb.UserControllerTest do
         "courseConfiguration" => %{
           "enableAchievements" => true,
           "enableGame" => true,
-          "enableSourcecast" => true,
           "enableStories" => false,
           "courseShortName" => "CS1101S",
           "moduleHelpText" => "Help Text",
@@ -134,7 +157,8 @@ defmodule CadetWeb.UserControllerTest do
             "hoursBeforeEarlyXpDecay" => 48,
             "hasVotingFeatures" => false,
             "hasTokenCounter" => false,
-            "isGradingAutoPublished" => false
+            "isGradingAutoPublished" => false,
+            "isAutosaveEnabled" => true
           },
           %{
             "type" => "test type 2",
@@ -146,7 +170,8 @@ defmodule CadetWeb.UserControllerTest do
             "hoursBeforeEarlyXpDecay" => 48,
             "hasVotingFeatures" => false,
             "hasTokenCounter" => false,
-            "isGradingAutoPublished" => false
+            "isGradingAutoPublished" => false,
+            "isAutosaveEnabled" => true
           },
           %{
             "type" => "test type 3",
@@ -158,7 +183,8 @@ defmodule CadetWeb.UserControllerTest do
             "hoursBeforeEarlyXpDecay" => 48,
             "hasVotingFeatures" => false,
             "hasTokenCounter" => false,
-            "isGradingAutoPublished" => false
+            "isGradingAutoPublished" => false,
+            "isAutosaveEnabled" => true
           }
         ]
       }
@@ -328,7 +354,6 @@ defmodule CadetWeb.UserControllerTest do
         "courseConfiguration" => %{
           "enableAchievements" => true,
           "enableGame" => true,
-          "enableSourcecast" => true,
           "courseShortName" => "CS1101S",
           "enableStories" => false,
           "moduleHelpText" => "Help Text",
@@ -466,6 +491,36 @@ defmodule CadetWeb.UserControllerTest do
              |> put(build_url(course_id) <> "/research_agreement", params)
              |> response(400) == "agreed_to_research is invalid"
     end
+  end
+
+  @tag authenticate: :student
+  test "focus reports validate the state and stay within the authenticated course", %{conn: conn} do
+    course_id = conn.assigns.course_id
+    user_id = conn.assigns.current_user.id
+
+    for state <- [0, 1] do
+      conn
+      |> post("/v2/courses/#{course_id}/user/focus/#{state}")
+      |> response(200)
+
+      assert Repo.get_by(Cadet.FocusLogs.FocusLog,
+               user_id: user_id,
+               course_id: course_id,
+               focus_type: state
+             )
+    end
+
+    conn
+    |> post("/v2/courses/#{course_id}/user/focus/2")
+    |> response(403)
+
+    other_course = insert(:course)
+
+    conn
+    |> post("/v2/courses/#{other_course.id}/user/focus/0")
+    |> response(403)
+
+    assert Repo.aggregate(Cadet.FocusLogs.FocusLog, :count) == 2
   end
 
   defp build_url(course_id), do: "/v2/courses/#{course_id}/user"

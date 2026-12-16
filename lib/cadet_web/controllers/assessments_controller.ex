@@ -4,7 +4,7 @@ defmodule CadetWeb.AssessmentsController do
   use PhoenixSwagger
   require Logger
 
-  alias Cadet.{Assessments, Repo}
+  alias Cadet.Assessments
   alias CadetWeb.AssessmentsHelpers
 
   # These roles can save and finalise answers for closed assessments and
@@ -124,7 +124,7 @@ defmodule CadetWeb.AssessmentsController do
       "Fetching contest score leaderboard for assessment #{assessment_id} in course #{course_id}"
     )
 
-    case {:voting_question, Assessments.get_contest_voting_question(assessment_id)} do
+    case {:voting_question, Assessments.get_contest_voting_question(assessment_id, course_id)} do
       {:voting_question, voting_question} when not is_nil(voting_question) ->
         question_id = Assessments.fetch_associated_contest_question_id(course_id, voting_question)
 
@@ -165,7 +165,7 @@ defmodule CadetWeb.AssessmentsController do
       "Fetching contest popular leaderboard for assessment #{assessment_id} in course #{course_id}"
     )
 
-    case {:voting_question, Assessments.get_contest_voting_question(assessment_id)} do
+    case {:voting_question, Assessments.get_contest_voting_question(assessment_id, course_id)} do
       {:voting_question, voting_question} when not is_nil(voting_question) ->
         question_id = Assessments.fetch_associated_contest_question_id(course_id, voting_question)
 
@@ -411,7 +411,12 @@ defmodule CadetWeb.AssessmentsController do
 
             library(
               Schema.ref(:Library),
-              "The library used for this question"
+              "The library used for this question: the user's language and evaluator"
+            )
+
+            frontendGradingLibrary(
+              Schema.ref(:Library),
+              "The language and evaluator that the test cases run under in the workspace; absent for a question saved before it existed, which then runs them as its library"
             )
 
             prepend(:string, "Prepend program for programming questions")
@@ -485,6 +490,16 @@ defmodule CadetWeb.AssessmentsController do
         swagger_schema do
           properties do
             chapter(:integer)
+
+            language(
+              :string,
+              "The language, by its id in the language directory (for example \"ocaml\")"
+            )
+
+            evaluator(
+              :string,
+              "The evaluator of the language, by its id in the language directory (for example \"ocamlJsOfOCaml\")"
+            )
 
             globals(
               Schema.new do

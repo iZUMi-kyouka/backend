@@ -110,7 +110,6 @@ defmodule CadetWeb.AdminCoursesController do
       enable_contest_leaderboard(:body, :boolean, "Enable contest leaderboard")
       top_leaderboard_display(:body, :integer, "Top Leaderboard Display")
       top_contest_leaderboard_display(:body, :integer, "Top Contest Leaderboard Display")
-      enable_sourcecast(:body, :boolean, "Enable sourcecast")
       enable_stories(:body, :boolean, "Enable stories")
       enable_exam_mode(:body, :boolean, "Enable exam mode")
 
@@ -120,6 +119,8 @@ defmodule CadetWeb.AdminCoursesController do
         "Resume code that students that attempt to open developer tools will be prompted to enter"
       )
 
+      enable_llm_grading(:body, :boolean, "Enable LLM grading")
+      llm_api_key(:body, :string, "OpenAI API key for this course")
       sublanguage(:body, Schema.ref(:AdminSublanguage), "sublanguage object")
       module_help_text(:body, :string, "Module help text")
     end
@@ -155,10 +156,10 @@ defmodule CadetWeb.AdminCoursesController do
           title("AdminSublanguage")
 
           properties do
-            chapter(:integer, "Chapter number from 1 to 4",
+            chapter(:integer, "Chapter number from 1 to 20",
               required: true,
               minimum: 1,
-              maximum: 4
+              maximum: 20
             )
 
             variant(Schema.ref(:SourceVariant), "Variant name", required: true)

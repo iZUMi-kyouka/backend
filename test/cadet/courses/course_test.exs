@@ -3,7 +3,51 @@ defmodule Cadet.Courses.CourseTest do
 
   use Cadet.ChangesetCase, entity: Course
 
+  # Everything that is required, so that only the chapter and the variant decide.
+  defp with_chapter(source_chapter, source_variant) do
+    %{
+      course_name: "Programming Methodology",
+      source_chapter: source_chapter,
+      source_variant: source_variant,
+      top_leaderboard_display: 100,
+      top_contest_leaderboard_display: 10
+    }
+  end
+
   describe "Course Configuration Changesets" do
+    test "exam settings coexist with language directory positions and encrypted LLM keys" do
+      course = struct(Course, Map.put(with_chapter(5, "default"), :is_official_course, true))
+
+      changeset =
+        Course.changeset(course, %{
+          enable_exam_mode: true,
+          resume_code: "exam-resume",
+          enable_llm_grading: true,
+          enable_pixelbot: true,
+          llm_api_key: "test-api-key"
+        })
+
+      assert changeset.valid?
+      updated = Ecto.Changeset.apply_changes(changeset)
+      assert updated.enable_exam_mode
+      assert updated.enable_llm_grading
+      assert updated.enable_pixelbot
+      assert updated.source_chapter == 5
+      refute updated.llm_api_key == "test-api-key"
+
+      assert CadetWeb.AICommentsHelpers.decrypt_llm_api_key(updated.llm_api_key) ==
+               {:ok, "test-api-key"}
+    end
+
+    test "an otherwise valid unofficial course cannot enable exam mode" do
+      changeset =
+        %Course{}
+        |> Course.changeset(Map.put(with_chapter(5, "default"), :enable_exam_mode, true))
+
+      assert {"Exam mode is only available for official institution course.", []} ==
+               changeset.errors[:enable_exam_mode]
+    end
+
     test "valid changesets" do
       assert_changeset(
         %{
@@ -66,7 +110,6 @@ defmodule Cadet.Courses.CourseTest do
 
       assert_changeset(
         %{
-          enable_sourcecast: false,
           course_name: "Data Structures and Algorithms",
           source_chapter: 1,
           source_variant: "default",
@@ -104,7 +147,6 @@ defmodule Cadet.Courses.CourseTest do
         %{
           enable_game: true,
           enable_achievements: true,
-          enable_sourcecast: true,
           course_name: "Data Structures and Algorithms",
           source_chapter: 1,
           source_variant: "default",
@@ -118,7 +160,6 @@ defmodule Cadet.Courses.CourseTest do
         %{
           enable_game: true,
           enable_achievements: true,
-          enable_sourcecast: true,
           enable_stories: false,
           course_name: "Data Structures and Algorithms",
           source_chapter: 1,
@@ -224,8 +265,17 @@ defmodule Cadet.Courses.CourseTest do
       assert_changeset(%{source_variant: "default"}, :invalid)
     end
 
+    test "valid changeset with a language directory position as chapter" do
+      for chapter <- [5, 6, 20] do
+        assert_changeset(with_chapter(chapter, "default"), :valid)
+      end
+    end
+
     test "invalid changeset with invalid chapter" do
-      assert_changeset(%{source_chapter: 5, source_variant: "default"}, :invalid)
+      assert_changeset(with_chapter(1, "default"), :valid)
+      assert_changeset(with_chapter(21, "default"), :invalid)
+      assert_changeset(with_chapter(0, "default"), :invalid)
+      assert_changeset(with_chapter(5, "lazy"), :invalid)
     end
 
     test "invalid changeset with invalid variant" do

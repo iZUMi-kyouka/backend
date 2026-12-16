@@ -42,7 +42,6 @@ defmodule CadetWeb.AdminCoursesControllerTest do
         "courseShortName" => "CS2040S",
         "enableGame" => false,
         "enableAchievements" => false,
-        "enableSourcecast" => true,
         "enableStories" => false,
         "sourceChapter" => 1,
         "sourceVariant" => "default",
@@ -69,7 +68,6 @@ defmodule CadetWeb.AdminCoursesControllerTest do
         "enableStories" => false,
         "enableAchievements" => false,
         "resumeCode" => "spanning_tree",
-        "enableSourcecast" => true,
         "moduleHelpText" => "help"
       }
 
@@ -175,7 +173,6 @@ defmodule CadetWeb.AdminCoursesControllerTest do
           "courseShortName" => "CS2040S",
           "enableGame" => false,
           "enableAchievements" => false,
-          "enableSourcecast" => true,
           "enableStories" => false,
           "moduleHelpText" => "help",
           "sourceVariant" => "default"
@@ -220,7 +217,8 @@ defmodule CadetWeb.AdminCoursesControllerTest do
           "assessmentConfigId" => config1.id,
           "hasVotingFeatures" => false,
           "hasTokenCounter" => false,
-          "isGradingAutoPublished" => false
+          "isGradingAutoPublished" => false,
+          "isAutosaveEnabled" => true
         },
         %{
           "earlySubmissionXp" => 200,
@@ -232,7 +230,8 @@ defmodule CadetWeb.AdminCoursesControllerTest do
           "assessmentConfigId" => config2.id,
           "hasVotingFeatures" => true,
           "hasTokenCounter" => true,
-          "isGradingAutoPublished" => false
+          "isGradingAutoPublished" => false,
+          "isAutosaveEnabled" => true
         },
         %{
           "earlySubmissionXp" => 200,
@@ -244,7 +243,8 @@ defmodule CadetWeb.AdminCoursesControllerTest do
           "assessmentConfigId" => config3.id,
           "hasVotingFeatures" => false,
           "hasTokenCounter" => false,
-          "isGradingAutoPublished" => false
+          "isGradingAutoPublished" => false,
+          "isAutosaveEnabled" => true
         }
       ]
 

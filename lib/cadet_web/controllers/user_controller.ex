@@ -143,14 +143,14 @@ defmodule CadetWeb.UserController do
     end
   end
 
-  def pause_user(conn, params) do
+  def pause_user(conn, _params) do
     user = conn.assigns.current_user
 
     user
     |> Cadet.Accounts.User.changeset(%{is_paused: true})
     |> Cadet.Repo.update()
     |> case do
-      result = {:ok, _} ->
+      {:ok, _} ->
         conn
         |> put_status(:ok)
         |> text("User is paused.")
@@ -423,11 +423,10 @@ defmodule CadetWeb.UserController do
               required: true
             )
 
-            enable_sourcecast(:boolean, "Enable sourcecast", required: true)
             enable_stories(:boolean, "Enable stories", required: true)
             enable_exam_mode(:boolean, "Enable exam mode", required: true)
             is_official_course(:boolean, "Course status (official institution course)")
-            source_chapter(:integer, "Source Chapter number from 1 to 4", required: true)
+            source_chapter(:integer, "Source Chapter number from 1 to 20", required: true)
             source_variant(Schema.ref(:SourceVariant), "Source Variant name", required: true)
             module_help_text(:string, "Module help text", required: true)
             assessment_types(:list, "Assessment Types", required: true)
@@ -444,7 +443,6 @@ defmodule CadetWeb.UserController do
             enable_contest_leaderboard: true,
             top_leaderboard_display: 100,
             top_contest_leaderboard_display: 10,
-            enable_sourcecast: true,
             enable_stories: false,
             enable_exam_mode: false,
             is_official_course: true,

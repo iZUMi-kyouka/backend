@@ -6,13 +6,12 @@ defmodule CadetWeb.AdminAssessmentsController do
   import Ecto.Query, only: [where: 2]
   import Cadet.Updater.XMLParser, only: [parse_xml: 4]
 
-  alias CadetWeb.AssessmentsHelpers
   alias Cadet.Assessments.{Question, Assessment}
   alias Cadet.{Assessments, Repo}
   alias Cadet.Accounts.CourseRegistration
 
   def index(conn, %{"course_reg_id" => course_reg_id}) do
-    course_reg = Repo.get(CourseRegistration, course_reg_id)
+    course_reg = get_course_reg_in_course(conn, course_reg_id)
     {:ok, assessments} = Assessments.all_assessments(course_reg)
     assessments = Assessments.format_all_assessments(assessments)
     render(conn, "index.json", assessments: assessments)
@@ -20,12 +19,20 @@ defmodule CadetWeb.AdminAssessmentsController do
 
   def get_assessment(conn, %{"course_reg_id" => course_reg_id, "assessmentid" => assessment_id})
       when is_ecto_id(assessment_id) do
-    course_reg = Repo.get(CourseRegistration, course_reg_id)
+    course_reg = get_course_reg_in_course(conn, course_reg_id)
 
     case Assessments.assessment_with_questions_and_answers(assessment_id, course_reg) do
       {:ok, assessment} -> render(conn, "show.json", assessment: assessment)
       {:error, {status, message}} -> send_resp(conn, status, message)
     end
+  end
+
+  # Only a registration in the caller's own course can be looked up here.
+  defp get_course_reg_in_course(conn, course_reg_id) do
+    Repo.get_by(CourseRegistration,
+      id: course_reg_id,
+      course_id: conn.assigns.course_reg.course_id
+    )
   end
 
   def create(conn, %{
@@ -86,6 +93,7 @@ defmodule CadetWeb.AdminAssessmentsController do
     max_team_size = params |> Map.get("maxTeamSize")
     has_token_counter = params |> Map.get("hasTokenCounter")
     has_voting_features = params |> Map.get("hasVotingFeatures")
+    is_autosave_enabled = params |> Map.get("isAutosaveEnabled")
     assign_entries_for_voting = params |> Map.get("assignEntriesForVoting")
 
     updated_assessment =
@@ -116,6 +124,13 @@ defmodule CadetWeb.AdminAssessmentsController do
         Map.put(updated_assessment, :has_voting_features, has_voting_features)
       end
 
+    updated_assessment =
+      if is_nil(is_autosave_enabled) do
+        updated_assessment
+      else
+        Map.put(updated_assessment, :is_autosave_enabled, is_autosave_enabled)
+      end
+
     is_reassigning_voting =
       if is_nil(assign_entries_for_voting) do
         false
@@ -136,33 +151,39 @@ defmodule CadetWeb.AdminAssessmentsController do
   end
 
   def calculate_contest_score(conn, %{"assessmentid" => assessment_id, "course_id" => course_id}) do
-    voting_questions =
-      Question
-      |> where(type: :voting)
-      |> where(assessment_id: ^assessment_id)
-      |> Repo.one()
-
-    if voting_questions do
-      Assessments.compute_relative_score(voting_questions.id)
+    with_contest_voting_question(conn, course_id, assessment_id, fn voting_question ->
+      Assessments.compute_relative_score(voting_question.id)
       text(conn, "Contest scores calculated")
-    else
-      text(conn, "No voting questions found for the given assessment")
-    end
+    end)
   end
 
   def dispatch_contest_xp(conn, %{"assessmentid" => assessment_id, "course_id" => course_id}) do
-    voting_questions =
-      Question
-      |> where(type: :voting)
-      |> where(assessment_id: ^assessment_id)
-      |> Repo.one()
-
-    if voting_questions do
-      Assessments.assign_winning_contest_entries_xp(voting_questions.id)
-
+    with_contest_voting_question(conn, course_id, assessment_id, fn voting_question ->
+      Assessments.assign_winning_contest_entries_xp(voting_question.id)
       text(conn, "XP Dispatched")
+    end)
+  end
+
+  # Verifies the assessment belongs to `course_id` (guarding against cross-course
+  # access) then looks up its voting question, invoking `on_voting_question` with
+  # the question when one is found.
+  defp with_contest_voting_question(conn, course_id, assessment_id, on_voting_question) do
+    if is_same_course(course_id, assessment_id) do
+      voting_question =
+        Question
+        |> where(type: :voting)
+        |> where(assessment_id: ^assessment_id)
+        |> Repo.one()
+
+      if voting_question do
+        on_voting_question.(voting_question)
+      else
+        text(conn, "No voting questions found for the given assessment")
+      end
     else
-      text(conn, "No voting questions found for the given assessment")
+      conn
+      |> put_status(403)
+      |> text("User not allowed to modify contest assessments from another course")
     end
   end
 
@@ -173,7 +194,7 @@ defmodule CadetWeb.AdminAssessmentsController do
       formatted_open_date = elem(DateTime.from_iso8601(open_at), 1)
       formatted_close_date = elem(DateTime.from_iso8601(close_at), 1)
 
-      if Timex.before?(formatted_close_date, formatted_open_date) do
+      if DateTime.compare(formatted_close_date, formatted_open_date) == :lt do
         {:error, {:bad_request, "New end date should occur after new opening date"}}
       else
         assessment = Map.put(assessment, :open_at, formatted_open_date)

@@ -1,7 +1,7 @@
 defmodule CadetWeb.AdminTeamsController do
   use CadetWeb, :controller
   use PhoenixSwagger
-  alias Cadet.Repo
+  alias Cadet.{CourseScope, Repo}
 
   alias Cadet.Accounts.{Teams, Team}
 
@@ -34,7 +34,16 @@ defmodule CadetWeb.AdminTeamsController do
   end
 
   def create(conn, %{"team" => team_params}) do
-    case Teams.create_team(team_params) do
+    course_id = conn.assigns.course_reg.course_id
+
+    result =
+      if Teams.assessment_in_course?(team_params["assessment_id"], course_id) do
+        Teams.create_team(team_params)
+      else
+        {:error, {:bad_request, "Assessment not found in this course!"}}
+      end
+
+    case result do
       {:ok, _team} ->
         conn
         |> put_status(:created)
@@ -47,17 +56,21 @@ defmodule CadetWeb.AdminTeamsController do
     end
   end
 
+  # The team is identified by the path parameter only. The router checks that it
+  # belongs to the course in the URL; a team id in the body is ignored.
   def update(conn, %{
-        "teamId" => teamId,
-        "assessmentId" => assessmentId,
+        "teamid" => team_id,
+        "assessmentId" => assessment_id,
         "student_ids" => student_ids
       }) do
+    course_id = conn.assigns.course_reg.course_id
+
     team =
       Team
-      |> Repo.get!(teamId)
+      |> Repo.get!(team_id)
       |> Repo.preload(assessment: [:config], team_members: [student: [:user]])
 
-    case Teams.update_team(team, assessmentId, student_ids) do
+    case Teams.update_team(team, assessment_id, student_ids, course_id) do
       {:ok, _updated_team} ->
         conn
         |> put_status(:ok)
@@ -70,8 +83,11 @@ defmodule CadetWeb.AdminTeamsController do
     end
   end
 
-  def delete(conn, %{"teamId" => team_id}) do
-    team = Repo.get(Team, team_id)
+  def delete(conn, %{"teamid" => team_id}) do
+    course_id = conn.assigns.course_reg.course_id
+
+    team =
+      if CourseScope.check(:team, team_id, course_id) == :ok, do: Repo.get(Team, team_id)
 
     if team do
       case Teams.delete_team(team) do
@@ -88,10 +104,6 @@ defmodule CadetWeb.AdminTeamsController do
       |> put_status(:not_found)
       |> text("Team not found!")
     end
-  end
-
-  def delete(conn, %{"course_id" => course_id, "teamid" => team_id}) do
-    delete(conn, %{"teamId" => team_id})
   end
 
   swagger_path :index do

@@ -22,7 +22,7 @@ defmodule Cadet.Stories.Stories do
         Story
         |> where(course_id: ^course_id)
         |> where(is_published: ^true)
-        |> where([s], s.open_at <= ^Timex.now())
+        |> where([s], s.open_at <= ^DateTime.utc_now())
         |> Repo.all()
       end
 
@@ -59,6 +59,9 @@ defmodule Cadet.Stories.Stories do
 
       story ->
         if story.course_id == course_id do
+          # A story stays in its course: a course id in the request is ignored.
+          attrs = Map.put(attrs, :course_id, course_id)
+
           result =
             story
             |> Story.changeset(attrs)
