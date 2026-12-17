@@ -84,14 +84,25 @@ defmodule Cadet.Accounts.CourseRegistrations do
     courses
   end
 
+  @doc """
+  Returns the student's registration for the applicable official exam course,
+  or nil.
+
+  Overlapping exams are resolved by case-sensitive course code order, with
+  empty or missing codes last and course id breaking ties.
+  """
   def get_exam_mode_course(%User{id: id}) do
     CourseRegistration
     |> where([cr], cr.user_id == ^id and cr.role == :student)
     |> join(:inner, [cr], c in assoc(cr, :course),
       on: c.enable_exam_mode == true and c.is_official_course == true
     )
-    |> join(:left, [cr, c], ac in assoc(c, :assessment_config))
-    |> preload([cr, c, ac],
+    |> order_by([_cr, c],
+      asc_nulls_last: fragment("NULLIF(?, '') COLLATE \"C\"", c.course_short_name),
+      asc: c.id
+    )
+    |> limit(1)
+    |> preload([cr, c],
       course: {c, assessment_config: ^from(ac in AssessmentConfig, order_by: [asc: ac.order])}
     )
     |> preload(:group)

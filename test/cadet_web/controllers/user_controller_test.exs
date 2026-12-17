@@ -20,6 +20,25 @@ defmodule CadetWeb.UserControllerTest do
   end
 
   describe "GET v2/user" do
+    @tag authenticate: :student
+    test "both user endpoints select the same course when exams overlap", %{conn: conn} do
+      user = conn.assigns.current_user
+
+      for code <- ["CS2000", "CS1000"] do
+        course = insert(:course, course_short_name: code, enable_exam_mode: true)
+        insert(:course_registration, user: user, course: course, role: :student)
+      end
+
+      response = conn |> get("/v2/user") |> json_response(200)
+      latest = conn |> get("/v2/user/latest_viewed_course") |> json_response(200)
+
+      assert response["courseConfiguration"]["courseShortName"] == "CS1000"
+      assert latest["courseConfiguration"]["courseShortName"] == "CS1000"
+      assert [%{"courseId" => course_id}] = response["user"]["courses"]
+      assert course_id == response["courseRegistration"]["courseId"]
+      assert course_id == latest["courseRegistration"]["courseId"]
+    end
+
     for role <- [:student, :staff, :admin] do
       @tag authenticate: role
       test "exam course selection respects the #{role} role", %{conn: conn} do
