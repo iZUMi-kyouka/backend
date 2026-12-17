@@ -173,7 +173,7 @@ defmodule CadetWeb.UserController do
       end
 
     if focus_state do
-      case Cadet.FocusLogs.insert_log(user.id, course_id, state) do
+      case Cadet.FocusLogs.insert_log(user.id, course_id, focus_state) do
         {:ok, _} -> conn |> send_resp(:ok, "")
         {:error, message} -> conn |> send_resp(500, message)
       end
