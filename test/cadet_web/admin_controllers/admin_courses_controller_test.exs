@@ -15,6 +15,20 @@ defmodule CadetWeb.AdminCoursesControllerTest do
 
   describe "PUT /v2/courses/{course_id}/admin/config" do
     @tag authenticate: :admin
+    test "invalid resume code replacements return 400 without changing the course", %{conn: conn} do
+      course_id = conn.assigns.course_id
+      original = Repo.get!(Course, course_id)
+
+      for code <- [nil, 1234, true, [], %{}, "", "   "] do
+        conn
+        |> put(build_url_course_config(course_id), %{"resumeCode" => code})
+        |> response(400)
+
+        assert Repo.get!(Course, course_id) == original
+      end
+    end
+
+    @tag authenticate: :admin
     test "succeeds 1", %{conn: conn} do
       course_id = conn.assigns[:course_id]
       old_course = to_map(Repo.get(Course, course_id))

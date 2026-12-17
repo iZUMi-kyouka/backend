@@ -15,6 +15,34 @@ defmodule Cadet.Courses.CourseTest do
   end
 
   describe "Course Configuration Changesets" do
+    test "invalid resume code replacements return changeset errors" do
+      course = build(:course)
+
+      for code <- [nil, 1234, true, [], %{}, "", "   "],
+          params <- [%{resume_code: code}, %{"resume_code" => code}] do
+        changeset = Course.changeset(course, params)
+
+        refute changeset.valid?
+        assert Keyword.has_key?(changeset.errors, :resume_code)
+      end
+    end
+
+    test "omitted resume codes are preserved and valid text is stored unchanged" do
+      course = build(:course, resume_code: "keep-me")
+
+      for params <- [%{course_name: "Renamed"}, %{"course_name" => "Renamed"}] do
+        changeset = Course.changeset(course, params)
+        assert changeset.valid?
+        assert get_field(changeset, :resume_code) == "keep-me"
+      end
+
+      for params <- [%{resume_code: "  spanning_tree  "}, %{"resume_code" => "  spanning_tree  "}] do
+        changeset = Course.changeset(course, params)
+        assert changeset.valid?
+        assert get_field(changeset, :resume_code) == "  spanning_tree  "
+      end
+    end
+
     test "exam settings coexist with language directory positions and encrypted LLM keys" do
       course = struct(Course, Map.put(with_chapter(5, "default"), :is_official_course, true))
 

@@ -80,30 +80,25 @@ defmodule Cadet.Courses.Course do
     |> cast(params, @required_fields ++ @optional_fields)
     |> validate_required(@required_fields)
     |> validate_sublanguage_combination(params)
+    |> validate_resume_code()
     |> validate_exam_mode(params)
     |> put_encrypted_llm_api_key()
   end
 
+  defp validate_resume_code(changeset) do
+    if Map.has_key?(changeset.params || %{}, "resume_code") do
+      validate_required(changeset, [:resume_code], message: "Resume code must not be empty.")
+    else
+      changeset
+    end
+  end
+
   defp validate_exam_mode(changeset, params) do
-    has_resume_code = params |> Map.has_key?(:resume_code)
-
-    resume_code_params =
-      params
-      |> Map.get(:resume_code, "")
-      |> String.trim()
-
     enable_exam_mode = Map.get(params, :enable_exam_mode, false)
     is_official_course = get_field(changeset, :is_official_course, false)
 
-    case {enable_exam_mode, is_official_course, has_resume_code, resume_code_params} do
-      {_, _, true, ""} ->
-        add_error(
-          changeset,
-          :resume_code,
-          "Resume code must not be empty."
-        )
-
-      {true, false, _, _} ->
+    case {enable_exam_mode, is_official_course} do
+      {true, false} ->
         add_error(
           changeset,
           :enable_exam_mode,
