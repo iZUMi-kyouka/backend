@@ -15,6 +15,71 @@ defmodule Cadet.AccountsTest do
     HTTPoison.start()
   end
 
+  describe "exam pause and resume" do
+    setup do
+      course = insert(:course, enable_exam_mode: true)
+      user = insert(:user, latest_viewed_course: course)
+      insert(:course_registration, user: user, course: course, role: :student)
+      {:ok, user: user, course: course}
+    end
+
+    test "pauses the user", %{user: user} do
+      assert {:ok, updated} = Accounts.pause_user(user)
+      assert updated.id == user.id
+      assert updated.is_paused == true
+      assert Repo.get!(User, user.id).is_paused == true
+    end
+
+    test "resumes with the course code and accepts either course id representation", %{
+      user: user,
+      course: course
+    } do
+      for course_id <- [course.id, to_string(course.id)] do
+        assert {:ok, paused} = Accounts.pause_user(user)
+        assert {:ok, resumed} = Accounts.resume_user(paused, course_id, course.resume_code)
+        assert resumed.is_paused == false
+        assert Repo.get!(User, user.id).is_paused == false
+      end
+    end
+
+    test "rejects incorrect or missing codes without clearing the pause", %{
+      user: user,
+      course: course
+    } do
+      assert {:ok, paused} = Accounts.pause_user(user)
+
+      for code <- ["wrong-code", nil, 1234] do
+        assert {:error, {:forbidden, ""}} = Accounts.resume_user(paused, course.id, code)
+        assert Repo.get!(User, user.id).is_paused == true
+      end
+    end
+
+    test "returns the missing-course error without clearing the pause", %{user: user} do
+      missing = insert(:course)
+      Repo.delete!(missing)
+      assert {:ok, paused} = Accounts.pause_user(user)
+
+      assert {:error, {:bad_request, "Invalid course id"}} =
+               Accounts.resume_user(paused, missing.id, "any-code")
+
+      assert Repo.get!(User, user.id).is_paused == true
+    end
+
+    test "returns changeset errors without persisting an invalid update", %{
+      user: user,
+      course: course
+    } do
+      assert {:error, %Ecto.Changeset{}} = Accounts.pause_user(%{user | username: nil})
+      assert Repo.get!(User, user.id).is_paused == false
+      assert {:ok, paused} = Accounts.pause_user(user)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Accounts.resume_user(%{paused | username: nil}, course.id, course.resume_code)
+
+      assert Repo.get!(User, user.id).is_paused == true
+    end
+  end
+
   test "get existing user" do
     user = insert(:user, name: "Teddy")
     result = Accounts.get_user(user.id)

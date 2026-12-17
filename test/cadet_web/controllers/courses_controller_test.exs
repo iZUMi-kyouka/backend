@@ -387,6 +387,24 @@ defmodule CadetWeb.CoursesControllerTest do
   end
 
   @tag authenticate: :student
+  test "pause and resume retain the course membership checks", %{conn: conn} do
+    other_course = insert(:course)
+    user_id = conn.assigns.current_user.id
+
+    conn
+    |> put("/v2/courses/#{other_course.id}/user/pause")
+    |> response(403)
+
+    conn
+    |> post("/v2/courses/#{other_course.id}/resume_code", %{
+      "resume_code" => other_course.resume_code
+    })
+    |> response(403)
+
+    assert Repo.get!(User, user_id).is_paused == false
+  end
+
+  @tag authenticate: :student
   test "a paused student can resume only with the correct course code", %{conn: conn} do
     course_id = conn.assigns.course_id
     user_id = conn.assigns.current_user.id

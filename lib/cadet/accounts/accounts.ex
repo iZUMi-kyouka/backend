@@ -9,6 +9,7 @@ defmodule Cadet.Accounts do
 
   alias Cadet.Accounts.{Query, User, CourseRegistration}
   alias Cadet.Auth.Provider
+  alias Cadet.Courses
 
   @doc """
   Register new User entity using Cadet.Accounts.Form.Registration
@@ -98,6 +99,31 @@ defmodule Cadet.Accounts do
     else
       {:ok, user}
     end
+  end
+
+  @doc """
+  Pauses a user and persists the updated state.
+  """
+  @spec pause_user(User.t()) :: {:ok, User.t()} | {:error, Ecto.Changeset.t()}
+  def pause_user(user = %User{}), do: set_paused(user, true)
+
+  @doc """
+  Resumes a user after verifying the supplied course's resume code.
+  """
+  @spec resume_user(User.t(), integer() | String.t(), term()) ::
+          {:ok, User.t()} | {:error, Ecto.Changeset.t() | {atom(), String.t()}}
+  def resume_user(user = %User{}, course_id, resume_code) when is_ecto_id(course_id) do
+    case Courses.get_course_config(course_id) do
+      {:ok, %{resume_code: ^resume_code}} -> set_paused(user, false)
+      {:ok, _course} -> {:error, {:forbidden, ""}}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp set_paused(user, paused) do
+    user
+    |> User.changeset(%{is_paused: paused})
+    |> Repo.update()
   end
 
   def update_latest_viewed(user = %User{id: user_id}, latest_viewed_course_id)

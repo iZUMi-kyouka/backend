@@ -144,12 +144,7 @@ defmodule CadetWeb.UserController do
   end
 
   def pause_user(conn, _params) do
-    user = conn.assigns.current_user
-
-    user
-    |> Cadet.Accounts.User.changeset(%{is_paused: true})
-    |> Cadet.Repo.update()
-    |> case do
+    case Accounts.pause_user(conn.assigns.current_user) do
       {:ok, _} ->
         conn
         |> put_status(:ok)

@@ -4,7 +4,7 @@ defmodule CadetWeb.CoursesController do
   use PhoenixSwagger
   require Logger
 
-  alias Cadet.Courses
+  alias Cadet.{Accounts, Courses}
   alias Cadet.Accounts.CourseRegistrations
 
   def index(conn, %{"course_id" => course_id}) when is_ecto_id(course_id) do
@@ -89,33 +89,14 @@ defmodule CadetWeb.CoursesController do
     end
   end
 
-  defp check_resume_code(course_id, resume_code) do
-    case Courses.get_course_config(course_id) do
-      {:ok, config} -> {:ok, config.resume_code == resume_code}
-      {:error, {status_code, message}} -> {:error, {status_code, message}}
-    end
-  end
-
-  defp unpause_user(conn, user) do
-    update_result =
-      user
-      |> Cadet.Accounts.User.changeset(%{is_paused: false})
-      |> Cadet.Repo.update()
-
-    case update_result do
-      {:ok, _} -> conn |> send_resp(:ok, "")
-      {:error, _} -> conn |> send_resp(500, "")
-    end
-  end
-
   def try_unpause_user(conn, %{"course_id" => course_id}) when is_ecto_id(course_id) do
     user = conn.assigns.current_user
     resume_code = Map.get(conn.body_params, "resume_code", nil)
 
-    case check_resume_code(course_id, resume_code) do
-      {:ok, true} -> unpause_user(conn, user)
-      {:ok, false} -> conn |> send_resp(:forbidden, "")
+    case Accounts.resume_user(user, course_id, resume_code) do
+      {:ok, _user} -> conn |> send_resp(:ok, "")
       {:error, {status_code, message}} -> conn |> send_resp(status_code, message)
+      {:error, _changeset} -> conn |> send_resp(:internal_server_error, "")
     end
   end
 
