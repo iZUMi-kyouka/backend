@@ -15,6 +15,25 @@ defmodule CadetWeb.AdminCoursesControllerTest do
 
   describe "PUT /v2/courses/{course_id}/admin/config" do
     @tag authenticate: :admin
+    test "unofficial courses reject boolean and string exam-mode requests", %{conn: conn} do
+      course_id = conn.assigns.course_id
+
+      original =
+        Course
+        |> Repo.get!(course_id)
+        |> Ecto.Changeset.change(is_official_course: false)
+        |> Repo.update!()
+
+      for enabled <- [true, "true"] do
+        conn
+        |> put(build_url_course_config(course_id), %{"enableExamMode" => enabled})
+        |> response(400)
+
+        assert Repo.get!(Course, course_id) == original
+      end
+    end
+
+    @tag authenticate: :admin
     test "invalid resume code replacements return 400 without changing the course", %{conn: conn} do
       course_id = conn.assigns.course_id
       original = Repo.get!(Course, course_id)

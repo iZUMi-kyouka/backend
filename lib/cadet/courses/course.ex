@@ -81,7 +81,7 @@ defmodule Cadet.Courses.Course do
     |> validate_required(@required_fields)
     |> validate_sublanguage_combination(params)
     |> validate_resume_code()
-    |> validate_exam_mode(params)
+    |> validate_exam_mode()
     |> put_encrypted_llm_api_key()
   end
 
@@ -93,20 +93,16 @@ defmodule Cadet.Courses.Course do
     end
   end
 
-  defp validate_exam_mode(changeset, params) do
-    enable_exam_mode = Map.get(params, :enable_exam_mode, false)
-    is_official_course = get_field(changeset, :is_official_course, false)
-
-    case {enable_exam_mode, is_official_course} do
-      {true, false} ->
-        add_error(
-          changeset,
-          :enable_exam_mode,
-          "Exam mode is only available for official institution course."
-        )
-
-      _ ->
-        changeset
+  defp validate_exam_mode(changeset) do
+    if get_field(changeset, :enable_exam_mode) == true and
+         get_field(changeset, :is_official_course) != true do
+      add_error(
+        changeset,
+        :enable_exam_mode,
+        "Exam mode is only available for official institution course."
+      )
+    else
+      changeset
     end
   end
 

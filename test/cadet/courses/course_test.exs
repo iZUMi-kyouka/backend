@@ -15,6 +15,41 @@ defmodule Cadet.Courses.CourseTest do
   end
 
   describe "Course Configuration Changesets" do
+    test "unofficial courses reject exam mode regardless of parameter representation" do
+      course = build(:course, is_official_course: false)
+
+      for enabled <- [true, "true"],
+          params <- [%{enable_exam_mode: enabled}, %{"enable_exam_mode" => enabled}] do
+        changeset = Course.changeset(course, params)
+
+        refute changeset.valid?
+        assert Keyword.has_key?(changeset.errors, :enable_exam_mode)
+      end
+    end
+
+    test "official courses accept cast exam settings with atom or string keys" do
+      course = build(:course, is_official_course: true)
+
+      for enabled <- [true, "true"],
+          params <- [%{enable_exam_mode: enabled}, %{"enable_exam_mode" => enabled}] do
+        changeset = Course.changeset(course, params)
+        assert changeset.valid?
+        assert get_field(changeset, :enable_exam_mode)
+      end
+    end
+
+    test "official courses can disable exam mode" do
+      course = build(:course, is_official_course: true, enable_exam_mode: true)
+
+      for disabled <- [false, "false"] do
+        changeset =
+          Course.changeset(course, %{course_name: "Renamed", enable_exam_mode: disabled})
+
+        assert changeset.valid?
+        refute get_field(changeset, :enable_exam_mode)
+      end
+    end
+
     test "invalid resume code replacements return changeset errors" do
       course = build(:course)
 
