@@ -34,7 +34,7 @@ defmodule Cadet.Courses.CourseTest do
           params <- [%{enable_exam_mode: enabled}, %{"enable_exam_mode" => enabled}] do
         changeset = Course.changeset(course, params)
         assert changeset.valid?
-        assert get_field(changeset, :enable_exam_mode)
+        assert get_field(changeset, :enable_exam_mode) == true
       end
     end
 
@@ -46,7 +46,7 @@ defmodule Cadet.Courses.CourseTest do
           Course.changeset(course, %{course_name: "Renamed", enable_exam_mode: disabled})
 
         assert changeset.valid?
-        refute get_field(changeset, :enable_exam_mode)
+        assert get_field(changeset, :enable_exam_mode) == false
       end
     end
 
@@ -92,9 +92,9 @@ defmodule Cadet.Courses.CourseTest do
 
       assert changeset.valid?
       updated = Ecto.Changeset.apply_changes(changeset)
-      assert updated.enable_exam_mode
-      assert updated.enable_llm_grading
-      assert updated.enable_pixelbot
+      assert updated.enable_exam_mode == true
+      assert updated.enable_llm_grading == true
+      assert updated.enable_pixelbot == true
       assert updated.source_chapter == 5
       refute updated.llm_api_key == "test-api-key"
 

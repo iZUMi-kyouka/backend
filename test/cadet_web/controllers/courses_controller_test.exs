@@ -395,19 +395,19 @@ defmodule CadetWeb.CoursesControllerTest do
     |> put("/v2/courses/#{course_id}/user/pause")
     |> response(200)
 
-    assert Repo.get!(User, user_id).is_paused
+    assert Repo.get!(User, user_id).is_paused == true
 
     conn
     |> post("/v2/courses/#{course_id}/resume_code", %{"resume_code" => "wrong-code"})
     |> response(403)
 
-    assert Repo.get!(User, user_id).is_paused
+    assert Repo.get!(User, user_id).is_paused == true
 
     conn
     |> post("/v2/courses/#{course_id}/resume_code", %{"resume_code" => "resume_code"})
     |> response(200)
 
-    refute Repo.get!(User, user_id).is_paused
+    assert Repo.get!(User, user_id).is_paused == false
   end
 
   defp build_url_create, do: "/v2/config/create"
