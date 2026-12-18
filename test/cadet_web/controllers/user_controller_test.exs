@@ -516,16 +516,18 @@ defmodule CadetWeb.UserControllerTest do
   test "focus reports validate the state and stay within the authenticated course", %{conn: conn} do
     course_id = conn.assigns.course_id
     user_id = conn.assigns.current_user.id
+    course = Repo.get!(Cadet.Courses.Course, course_id)
+    course |> Ecto.Changeset.change(enable_exam_mode: true) |> Repo.update!()
 
     for state <- [0, 1] do
       conn
       |> post("/v2/courses/#{course_id}/user/focus/#{state}")
       |> response(200)
 
-      assert Repo.get_by(Cadet.FocusLogs.FocusLog,
+      assert Repo.get_by(Cadet.ExamMode.Event,
                user_id: user_id,
                course_id: course_id,
-               focus_type: state
+               event_type: if(state == 0, do: :focus_lost, else: :focus_regained)
              )
     end
 
@@ -539,7 +541,45 @@ defmodule CadetWeb.UserControllerTest do
     |> post("/v2/courses/#{other_course.id}/user/focus/0")
     |> response(403)
 
-    assert Repo.aggregate(Cadet.FocusLogs.FocusLog, :count) == 2
+    assert Repo.aggregate(Cadet.ExamMode.Event, :count) == 2
+  end
+
+  @tag authenticate: :student
+  test "focus reports use authenticated identity, server time and the user-agent header", %{
+    conn: conn
+  } do
+    course_id = conn.assigns.course_id
+    user_id = conn.assigns.current_user.id
+    course = Repo.get!(Cadet.Courses.Course, course_id)
+    course |> Ecto.Changeset.change(enable_exam_mode: true) |> Repo.update!()
+    other_user = insert(:user)
+    before = DateTime.utc_now()
+
+    conn
+    |> put_req_header("user-agent", "Exam browser/1.0")
+    |> post("/v2/courses/#{course_id}/user/focus/0", %{
+      "user_id" => other_user.id,
+      "event_type" => "resumed",
+      "inserted_at" => "2000-01-01T00:00:00Z",
+      "user_agent" => "Forged browser"
+    })
+    |> response(200)
+
+    event = Repo.one!(Cadet.ExamMode.Event)
+    assert event.user_id == user_id
+    assert event.course_id == course_id
+    assert event.event_type == :focus_lost
+    assert event.user_agent == "Exam browser/1.0"
+    assert DateTime.compare(event.inserted_at, before) in [:eq, :gt]
+  end
+
+  @tag authenticate: :student
+  test "focus reports outside exam mode do not produce audit events", %{conn: conn} do
+    conn
+    |> post("/v2/courses/#{conn.assigns.course_id}/user/focus/0")
+    |> response(403)
+
+    assert Repo.aggregate(Cadet.ExamMode.Event, :count) == 0
   end
 
   defp build_url(course_id), do: "/v2/courses/#{course_id}/user"

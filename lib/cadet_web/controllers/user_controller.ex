@@ -8,7 +8,7 @@ defmodule CadetWeb.UserController do
   require Logger
   alias Cadet.Accounts.CourseRegistrations
 
-  alias Cadet.{Accounts, Assessments}
+  alias Cadet.{Accounts, Assessments, ExamMode}
 
   def index(conn, _) do
     user = conn.assigns.current_user
@@ -167,15 +167,12 @@ defmodule CadetWeb.UserController do
         _ -> nil
       end
 
-    if focus_state do
-      case Cadet.FocusLogs.insert_log(user.id, course_id, focus_state) do
-        {:ok, _} -> conn |> send_resp(:ok, "")
-        {:error, message} -> conn |> send_resp(500, message)
-      end
-    else
-      conn
-      |> put_status(403)
-      |> text("Invalid user focus state")
+    user_agent = conn |> get_req_header("user-agent") |> List.first()
+
+    case ExamMode.record_focus_change(user, course_id, focus_state, user_agent) do
+      {:ok, _} -> send_resp(conn, :ok, "")
+      {:error, {status, message}} -> send_resp(conn, status, message)
+      {:error, _changeset} -> send_resp(conn, :internal_server_error, "")
     end
   end
 
