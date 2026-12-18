@@ -92,8 +92,9 @@ defmodule CadetWeb.CoursesController do
   def try_unpause_user(conn, %{"course_id" => course_id}) when is_ecto_id(course_id) do
     user = conn.assigns.current_user
     resume_code = Map.get(conn.body_params, "resume_code", nil)
+    user_agent = conn |> get_req_header("user-agent") |> List.first()
 
-    case Accounts.resume_user(user, course_id, resume_code) do
+    case Accounts.resume_user(user, course_id, resume_code, user_agent) do
       {:ok, _user} -> conn |> send_resp(:ok, "")
       {:error, {status_code, message}} -> conn |> send_resp(status_code, message)
       {:error, _changeset} -> conn |> send_resp(:internal_server_error, "")

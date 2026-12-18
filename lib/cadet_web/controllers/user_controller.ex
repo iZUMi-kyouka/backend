@@ -144,11 +144,20 @@ defmodule CadetWeb.UserController do
   end
 
   def pause_user(conn, _params) do
-    case Accounts.pause_user(conn.assigns.current_user) do
+    user_agent = conn |> get_req_header("user-agent") |> List.first()
+
+    case Accounts.pause_user(
+           conn.assigns.current_user,
+           conn.assigns.course_reg.course_id,
+           user_agent
+         ) do
       {:ok, _} ->
         conn
         |> put_status(:ok)
         |> text("User is paused.")
+
+      {:error, {status, message}} ->
+        send_resp(conn, status, message)
 
       {:error, _} ->
         conn

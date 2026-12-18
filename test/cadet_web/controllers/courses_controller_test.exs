@@ -408,6 +408,8 @@ defmodule CadetWeb.CoursesControllerTest do
   test "a paused student can resume only with the correct course code", %{conn: conn} do
     course_id = conn.assigns.course_id
     user_id = conn.assigns.current_user.id
+    course = Repo.get!(Course, course_id)
+    course |> Ecto.Changeset.change(enable_exam_mode: true) |> Repo.update!()
 
     conn
     |> put("/v2/courses/#{course_id}/user/pause")
