@@ -10,6 +10,7 @@ defmodule CadetWeb.Router do
   pipeline :auth do
     plug(Cadet.Auth.Pipeline)
     plug(CadetWeb.Plug.AssignCurrentUser)
+    plug(CadetWeb.Plug.EnsureExamAccess)
   end
 
   pipeline :ensure_auth do

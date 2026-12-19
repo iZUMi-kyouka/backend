@@ -7,6 +7,35 @@ defmodule Cadet.ExamMode do
   alias Cadet.Accounts.CourseRegistrations
   alias Cadet.ExamMode.Event
 
+  @recovery_operations [:configuration, :audit, :resume]
+  @exam_operations [:assessment, :metadata, :course_selection]
+
+  @doc """
+  Authorizes an operation against the student's current exam and pause state.
+  A pause restricts access only while an eligible exam course exists.
+  """
+  def authorize_access(user, operation, course_id \\ nil)
+
+  def authorize_access(_user, :status, _course_id), do: :ok
+
+  def authorize_access(user, operation, course_id) do
+    case CourseRegistrations.get_exam_access(user) do
+      nil -> :ok
+      access -> check_access(access, operation, course_id)
+    end
+  end
+
+  defp check_access(access, operation, course_id) do
+    same_course? = Ecto.Type.cast(:id, course_id) == {:ok, access.course_id}
+
+    cond do
+      same_course? and operation in @recovery_operations -> :ok
+      access.is_paused -> {:error, {:forbidden, "User is paused"}}
+      same_course? and operation in @exam_operations -> :ok
+      true -> {:error, {:forbidden, "Exam mode restricts this action"}}
+    end
+  end
+
   @doc """
   Returns the student's selected official exam registration when it matches the course.
   """

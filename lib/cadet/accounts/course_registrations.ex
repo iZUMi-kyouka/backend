@@ -91,7 +91,28 @@ defmodule Cadet.Accounts.CourseRegistrations do
   Overlapping exams are resolved by case-sensitive course code order, with
   empty or missing codes last and course id breaking ties.
   """
-  def get_exam_mode_course(%User{id: id}) do
+  def get_exam_mode_course(user = %User{}) do
+    user
+    |> exam_mode_course_query()
+    |> preload([cr, c],
+      course: {c, assessment_config: ^from(ac in AssessmentConfig, order_by: [asc: ac.order])}
+    )
+    |> preload(:group)
+    |> Repo.one()
+  end
+
+  @doc """
+  Returns the selected exam course id and current persisted pause state, or nil.
+  """
+  def get_exam_access(user = %User{}) do
+    user
+    |> exam_mode_course_query()
+    |> join(:inner, [cr], u in assoc(cr, :user))
+    |> select([cr, _course, u], %{course_id: cr.course_id, is_paused: u.is_paused})
+    |> Repo.one()
+  end
+
+  defp exam_mode_course_query(%User{id: id}) do
     CourseRegistration
     |> where([cr], cr.user_id == ^id and cr.role == :student)
     |> join(:inner, [cr], c in assoc(cr, :course),
@@ -102,11 +123,6 @@ defmodule Cadet.Accounts.CourseRegistrations do
       asc: c.id
     )
     |> limit(1)
-    |> preload([cr, c],
-      course: {c, assessment_config: ^from(ac in AssessmentConfig, order_by: [asc: ac.order])}
-    )
-    |> preload(:group)
-    |> Repo.one()
   end
 
   def get_admin_courses_count(%User{id: id}) do
