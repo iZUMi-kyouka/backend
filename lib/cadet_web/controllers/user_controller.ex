@@ -14,8 +14,7 @@ defmodule CadetWeb.UserController do
     user = conn.assigns.current_user
     Logger.info("Fetching user details for user #{user.id}")
 
-    courses = CourseRegistrations.get_courses(conn.assigns.current_user)
-    exam_mode_course = CourseRegistrations.get_exam_mode_course(conn.assigns.current_user)
+    exam_mode_course = CourseRegistrations.get_exam_mode_course(user)
 
     cond do
       exam_mode_course ->
@@ -44,7 +43,7 @@ defmodule CadetWeb.UserController do
           conn,
           "index.json",
           user: user,
-          courses: courses,
+          courses: CourseRegistrations.get_courses(user),
           latest: latest,
           max_xp: max_xp,
           story: story,
@@ -54,7 +53,7 @@ defmodule CadetWeb.UserController do
       true ->
         render(conn, "index.json",
           user: user,
-          courses: courses,
+          courses: CourseRegistrations.get_courses(user),
           latest: nil,
           max_xp: nil,
           story: nil,
@@ -66,7 +65,7 @@ defmodule CadetWeb.UserController do
   def get_latest_viewed(conn, _) do
     user = conn.assigns.current_user
     Logger.info("Fetching latest viewed course for user #{user.id}")
-    exam_mode_course = CourseRegistrations.get_exam_mode_course(conn.assigns.current_user)
+    exam_mode_course = CourseRegistrations.get_exam_mode_course(user)
 
     latest =
       cond do
