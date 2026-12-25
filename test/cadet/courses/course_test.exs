@@ -53,12 +53,24 @@ defmodule Cadet.Courses.CourseTest do
     test "invalid resume code replacements return changeset errors" do
       course = build(:course)
 
-      for code <- [nil, 1234, true, [], %{}, "", "   "],
+      for code <- [nil, 1234, true, [], %{}, "", "   ", "a", "ab", "abc", "😀😀"],
           params <- [%{resume_code: code}, %{"resume_code" => code}] do
         changeset = Course.changeset(course, params)
 
         refute changeset.valid?
         assert Keyword.has_key?(changeset.errors, :resume_code)
+      end
+    end
+
+    test "resume codes accept four or more characters without requiring digits" do
+      course = build(:course)
+
+      for code <- ["0123", "abcd", "a1b2", "longer-code", "😀😀😀😀"],
+          params <- [%{resume_code: code}, %{"resume_code" => code}] do
+        changeset = Course.changeset(course, params)
+
+        assert changeset.valid?
+        assert get_field(changeset, :resume_code) == code
       end
     end
 

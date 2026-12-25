@@ -13,6 +13,10 @@ defmodule CadetWeb.CoursesController do
 
     case Courses.get_course_config(course_id) do
       {:ok, config} ->
+        Logger.info(
+          "Successfully retrieved course configuration for user #{user.id} and course #{course_id}."
+        )
+
         if conn.assigns.course_reg.role == :admin do
           render(conn, "config_admin.json", config: config)
         else

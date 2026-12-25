@@ -212,6 +212,18 @@ defmodule CadetWeb.UserControllerTest do
     end
 
     @tag sign_in: %{latest_viewed_course: nil}
+    test "lists enrollments when no latest course is selected", %{conn: conn} do
+      registration = insert(:course_registration, user: conn.assigns.current_user, role: :student)
+
+      response = conn |> get("/v2/user") |> json_response(200)
+
+      assert [%{"courseId" => course_id}] = response["user"]["courses"]
+      assert course_id == registration.course_id
+      assert response["courseRegistration"] == nil
+      assert response["courseConfiguration"] == nil
+    end
+
+    @tag sign_in: %{latest_viewed_course: nil}
     test "success, no latest_viewed_course", %{conn: conn} do
       user = conn.assigns.current_user
 

@@ -38,7 +38,7 @@ defmodule CadetWeb.AdminCoursesControllerTest do
       course_id = conn.assigns.course_id
       original = Repo.get!(Course, course_id)
 
-      for code <- [nil, 1234, true, [], %{}, "", "   "] do
+      for code <- [nil, 1234, true, [], %{}, "", "   ", "a", "ab", "abc", "😀😀"] do
         conn
         |> put(build_url_course_config(course_id), %{"resumeCode" => code})
         |> response(400)

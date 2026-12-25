@@ -116,7 +116,7 @@ defmodule CadetWeb.AdminCoursesController do
       resume_code(
         :body,
         :string,
-        "Resume code that students that attempt to open developer tools will be prompted to enter"
+        "Resume code that paused students need to enter to resume their use of Source Academy (at least 4 characters)"
       )
 
       enable_llm_grading(:body, :boolean, "Enable LLM grading")

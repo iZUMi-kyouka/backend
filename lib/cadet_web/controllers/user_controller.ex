@@ -34,6 +34,7 @@ defmodule CadetWeb.UserController do
         )
 
       user.latest_viewed_course_id ->
+        courses = CourseRegistrations.get_courses(user)
         latest = CourseRegistrations.get_user_course(user.id, user.latest_viewed_course_id)
         xp = Assessments.assessments_total_xp(latest)
         max_xp = Assessments.user_max_xp(latest)
@@ -43,7 +44,7 @@ defmodule CadetWeb.UserController do
           conn,
           "index.json",
           user: user,
-          courses: CourseRegistrations.get_courses(user),
+          courses: courses,
           latest: latest,
           max_xp: max_xp,
           story: story,

@@ -19,7 +19,7 @@ defmodule Cadet.Courses.Course do
           top_contest_leaderboard_display: integer(),
           enable_stories: boolean(),
           enable_exam_mode: boolean(),
-          resume_code: String.t() | nil,
+          resume_code: String.t(),
           is_official_course: boolean(),
           enable_llm_grading: boolean(),
           enable_pixelbot: boolean(),
@@ -87,7 +87,9 @@ defmodule Cadet.Courses.Course do
 
   defp validate_resume_code(changeset) do
     if Map.has_key?(changeset.params || %{}, "resume_code") do
-      validate_required(changeset, [:resume_code], message: "Resume code must not be empty.")
+      changeset
+      |> validate_required([:resume_code], message: "Resume code must not be empty.")
+      |> validate_length(:resume_code, min: 4)
     else
       changeset
     end
